@@ -5,7 +5,7 @@ export const sig = {
   tx: innerWidth / 2, ty: innerHeight / 2, // raw position in px
   vx: 0, vy: 0, speed: 0, // px per ms, decays to 0
   heading: 0, dir: 'right', // where the pointer is going
-  turns: 0, clicks: 0, key: '', keyAt: -1e9, turnAt: -1e9, shakeAt: -1e9, pressAt: -1e9,
+  turns: 0, turnAt: -1e9, shakeAt: -1e9,
   lastMove: performance.now(),
   tone: 'ink',
 }
@@ -68,10 +68,7 @@ addEventListener('touchmove', (e) => {
   sig.tone = e.target.closest?.('[data-tone]')?.dataset.tone || 'ink'
   move(e.touches[0].clientX, e.touches[0].clientY)
 }, { passive: true })
-addEventListener('pointerdown', () => { sig.clicks++; sig.pressAt = performance.now(); emit('press') })
-addEventListener('keydown', (e) => {
-  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { sig.key = e.key.toUpperCase(); sig.keyAt = performance.now() }
-})
+addEventListener('pointerdown', () => { emit('press') })
 
 const frames = new Set()
 export const onFrame = (fn) => { frames.add(fn); return () => frames.delete(fn) }

@@ -1,15 +1,16 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, Shape, Path, ExtrudeGeometry, ShapeGeometry,
-  CylinderGeometry, TorusGeometry, BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, MeshPhysicalMaterial,
-  MeshBasicMaterial, CanvasTexture, SRGBColorSpace, PMREMGenerator, DirectionalLight, Color, NeutralToneMapping, DoubleSide,
+  CylinderGeometry, TorusGeometry, PlaneGeometry, ShaderMaterial, TextureLoader, Vector2, MeshStandardMaterial, MeshPhysicalMaterial,
+  MeshBasicMaterial, CanvasTexture, SRGBColorSpace, PMREMGenerator, DirectionalLight, Color, NeutralToneMapping,
 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { sig, calm, on, onFrame } from './signals.js'
 import { FINISHES, current } from './finish.js'
-import { createFace, FACE_W, FACE_H } from './face.js'
+import { createScreen } from './screen.js'
+import photo from './abdessamad.webp'
 
-const W = 2.5, H = 3.0, R = 0.78 // case size and corner radius
+const W = 2.5, H = 3.0, R = 0.78 // size and corner radius of a layer
 
 function squircle(w, h, r, target = new Shape()) {
   const x = -w / 2, y = -h / 2, k = r * 0.38
@@ -29,32 +30,32 @@ function slab(w, h, r, depth, bevel = 0.03, hole) {
   return g
 }
 
-// The strap: a rounded cross-section swept along an ellipse behind the case.
-function strap() {
-  const pos = [], idx = [], N = 72, M = 20
-  const a0 = 0.62, a1 = Math.PI * 2 - 0.62 // the gap at the front is where the case sits
-  for (let i = 0; i <= N; i++) {
-    const a = a0 + ((a1 - a0) * i) / N
-    // a = 0 looks at the viewer, a = PI is the far side of the wrist
-    const cy = Math.sin(a) * 1.92, cz = Math.cos(a) * 1.75 - 1.5
-    const ny = Math.sin(a) / 1.92, nz = Math.cos(a) / 1.75, nl = Math.hypot(ny, nz)
-    const hw = 0.86 + 0.12 * Math.cos(a)
-    for (let j = 0; j < M; j++) {
-      const b = (j / M) * Math.PI * 2, c = Math.cos(b), s = Math.sin(b)
-      const px = Math.sign(c) * Math.abs(c) ** 0.35 * hw, pn = Math.sign(s) * Math.abs(s) ** 0.7 * 0.1
-      pos.push(px, cy + (ny / nl) * pn, cz + (nz / nl) * pn)
-      if (i < N) {
-        const p = i * M + j, q = i * M + ((j + 1) % M)
-        idx.push(p, p + M, q, q, p + M, q + M)
-      }
-    }
-  }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
+// The cutout is a flat, untouched photo. Only the light on its edge changes, it comes from the pointer.
+const PH = 3.3, PW = (PH * 1448) / 1500
+const vertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }'
+const cutout = (map) => new ShaderMaterial({
+  transparent: true,
+  uniforms: { map: { value: map }, light: { value: new Color() }, dir: { value: new Vector2(0, 1) }, rim: { value: 0.4 } },
+  vertexShader: vertex,
+  fragmentShader: `uniform sampler2D map; uniform vec3 light; uniform vec2 dir; uniform float rim; varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(map, vUv);
+      if (c.a < .01) discard;
+      float edge = 0.;
+      for (int i = 1; i <= 6; i++) { vec2 p = vUv + dir * float(i) * .0045; edge += p.y > .995 || p.y < .005 ? 0. : 1. - texture2D(map, p).a; }
+      gl_FragColor = vec4(c.rgb + light * pow(edge / 6., 1.6) * rim * smoothstep(.03, .3, dot(c.rgb, vec3(.3, .6, .1))), c.a);
+      #include <colorspace_fragment>
+    }`,
+})
+const shape = (map) => new ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { map: { value: map }, light: { value: new Color() } },
+  vertexShader: vertex,
+  fragmentShader: `uniform sampler2D map; uniform vec3 light; varying vec2 vUv;
+    void main() { float a = texture2D(map, vUv).a; if (a < .01) discard; gl_FragColor = vec4(light, a);
+      #include <colorspace_fragment>
+    }`,
+})
 
 function grid(geo, mat, cells) {
   const m = new InstancedMesh(geo, mat, cells.length)
@@ -70,7 +71,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const ease = (t) => t * t * (3 - 2 * t)
 const damp = (dt, r) => 1 - Math.exp(-dt * r)
 
-export function mountDevice(canvas, stage) {
+export function mountScene(canvas, stage) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = NeutralToneMapping
   renderer.toneMappingExposure = 0.92
@@ -84,22 +85,21 @@ export function mountDevice(canvas, stage) {
   const rim = new DirectionalLight('#fff', 1.4); rim.position.set(6, -2, 3); scene.add(rim)
 
   const body = new MeshPhysicalMaterial({ roughness: 0.32, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.18 })
-  const band = new MeshStandardMaterial({ roughness: 0.62, side: DoubleSide, transparent: true })
   const hot = new MeshStandardMaterial({ roughness: 0.38, metalness: 0.1 }) // the colour of the finish
   const board = new MeshStandardMaterial({ roughness: 0.6 })
   const chip = new MeshStandardMaterial({ color: '#17130f', roughness: 0.35, metalness: 0.3 })
   const steel = new MeshStandardMaterial({ color: '#d9d4cc', roughness: 0.24, metalness: 1 })
   const dark = new MeshStandardMaterial({ color: '#0d0a08', roughness: 0.4, metalness: 0.4 })
 
-  const rig = new Group(), watch = new Group()
-  rig.add(watch); scene.add(rig)
-  const layers = Array.from({ length: 5 }, () => { const g = new Group(); watch.add(g); return g })
+  const rig = new Group(), pile = new Group(), person = new Group()
+  rig.add(pile, person); scene.add(rig)
+  const layers = Array.from({ length: 5 }, () => { const g = new Group(); pile.add(g); return g })
   const [glass, logic, data, crates, core] = layers
   const add = (g, geo, mat, x = 0, y = 0, z = 0) => { const m = new Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m }
 
-  // 1. Interface: the live screen
-  const face = createFace()
-  const tex = new CanvasTexture(face.canvas)
+  // 1. Interface: the live screen that the cutout stands on
+  const screen = createScreen()
+  const tex = new CanvasTexture(screen.canvas)
   tex.colorSpace = SRGBColorSpace
   tex.anisotropy = 8
   add(glass, slab(W - 0.2, H - 0.2, R - 0.1, 0.12, 0.05), new MeshPhysicalMaterial({ color: '#050403', roughness: 0.08, clearcoat: 1 }))
@@ -142,28 +142,37 @@ export function mountDevice(canvas, stage) {
   add(core, slab(W, H, R, 0.62, 0.12, { w: W - 0.42, h: H - 0.42, r: R - 0.18 }), body, 0, 0, 0.18)
   add(core, slab(W - 0.16, H - 0.16, R - 0.08, 0.08, 0.02), dark, 0, 0, -0.05)
   for (let i = 0; i < 7; i++) add(core, new TorusGeometry(0.3 + i * 0.085, 0.024, 8, 72), i % 3 === 2 ? hot : steel, 0, 0, 0.03)
-  const crown = add(core, new CylinderGeometry(0.2, 0.2, 0.16, 40), hot, W / 2 + 0.05, 0.55, 0.18)
-  crown.rotation.z = Math.PI / 2
-  for (let i = 0; i < 20; i++) {
-    const m = new Mesh(new RoundedBoxGeometry(0.025, 0.14, 0.02, 1, 0.005), dark)
-    const a = (i / 20) * Math.PI * 2
-    m.position.set(Math.cos(a) * 0.2, 0, Math.sin(a) * 0.2); m.rotation.y = -a
-    crown.add(m)
-  }
-  add(core, new RoundedBoxGeometry(0.07, 0.6, 0.2, 3, 0.03), body, W / 2 + 0.01, -0.35, 0.18)
-  const loop = add(core, strap(), band)
 
-  const packed = [0.46, 0.33, 0.2, 0.08, 0] // z of each layer when the watch is closed
-  const colours = [[body, 'body'], [band, 'band'], [hot, 'field'], [board, 'deep']]
+  // The person, and three flat silhouettes behind that the pointer throws around
+  const plane = new PlaneGeometry(PW, PH)
+  plane.translate(PW * 0.035, PH / 2, 0) // stand on the waist, which is a little left of the middle
+  person.visible = false
+  let you
+  const echoes = []
+  new TextureLoader().load(photo, (map) => {
+    map.colorSpace = SRGBColorSpace
+    map.anisotropy = 8
+    you = new Mesh(plane, cutout(map))
+    you.renderOrder = 5
+    person.add(you)
+    for (let i = 0; i < 3; i++) {
+      const m = new Mesh(plane, shape(map))
+      m.position.z = -0.12 * (i + 1); m.renderOrder = 4 - i
+      echoes.push(m); person.add(m)
+    }
+    person.visible = true
+  })
+
+    const colours = [[body, 'body'], [hot, 'field'], [board, 'deep']]
   const target = new Color()
   colours.forEach(([m, k]) => m.color.set(FINISHES[current.name][k]))
 
-  // Springs. A sharp turn kicks the watch, it then settles by itself.
-  const kick = { x: 0, y: 0, vx: 0, vy: 0, spin: 0 }
+  // Springs. A sharp turn throws the silhouettes that way, they then settle by themselves.
+  const fling = { x: 0, y: 0, vx: 0, vy: 0 }, twirl = { a: 0 }
   const offs = [
-    on('turn', () => { if (!calm) { kick.vy += Math.cos(sig.heading) * 3.2; kick.vx += Math.sin(sig.heading) * 3.2 } }),
-    on('shake', () => { if (!calm) kick.spin += Math.PI * 2 }),
-    on('press', () => { if (!calm) kick.vx += 1.6 }),
+    on('turn', () => { if (!calm) { const p = 2.6 + Math.min(4, sig.speed * 2); fling.vx += Math.cos(sig.heading) * p; fling.vy -= Math.sin(sig.heading) * p } }),
+    on('shake', () => { if (!calm) twirl.a = 1 }),
+    on('press', () => { if (!calm) fling.vy += 3 }),
   ]
 
   let vw = 0, vh = 0
@@ -177,10 +186,10 @@ export function mountDevice(canvas, stage) {
   size()
   addEventListener('resize', size)
 
-  const s = { x: 0, y: 0, k: 1, ex: 0, rx: 0, ry: 0, rz: 0, at: 0, lift: [0, 0, 0, 0, 0], faceAt: 0 }
+  const s = { x: 0, y: 0, k: 1, ex: 0, ry: 0, rz: 0, at: 0, lift: [0, 0, 0, 0, 0], drawnAt: 0 }
   let first = true
   const stop = onFrame((t, dt) => {
-    const st = stage() // { hidden, mode, explode, active, scroll }
+    const st = stage() // { hidden, mode, explode, active }
     canvas.style.visibility = st.hidden ? 'hidden' : 'visible'
     if (st.hidden) return
     const d = (r) => (first || calm ? 1 : damp(dt, r))
@@ -188,10 +197,15 @@ export function mountDevice(canvas, stage) {
     const narrow = vw < 820
     const e = ease(st.explode)
 
-    // Where the watch stands in each scene
-    let hx = 0, hy = narrow ? viewH * 0.045 : -viewH * 0.12, hk = Math.min((viewH * (narrow ? 0.36 : 0.56)) / H, (viewW * 0.62) / W)
-    if (st.mode === 'end') { hx = narrow ? 0 : viewW * 0.27; hy = narrow ? viewH * 0.24 : 0; hk = Math.min((viewH * (narrow ? 0.32 : 0.56)) / H, (viewW * (narrow ? 0.5 : 0.3)) / W) }
-    const ex = narrow ? 0 : viewW * 0.2, ey = narrow ? viewH * 0.135 : 0, ek = Math.min(narrow ? (viewW * 0.54) / W : (viewW * 0.27) / W, (viewH * (narrow ? 0.25 : 0.46)) / H)
+    // The origin of the rig is the point where the cutout stands. In the first and last scene that is below the screen.
+    let hx = 0, hy = -viewH * 0.55, hk = Math.min((viewH * 0.86) / PH, (viewW * 0.44) / PW)
+    if (narrow) { hy = -viewH * 0.27; hk = Math.min((viewH * 0.6) / PH, (viewW * 0.98) / PW) }
+    if (st.mode === 'end') {
+      hx = narrow ? 0 : viewW * 0.27
+      hy = narrow ? -viewH * 0.09 : -viewH * 0.55
+      hk = narrow ? Math.min((viewH * 0.48) / PH, (viewW * 0.9) / PW) : Math.min((viewH * 0.9) / PH, (viewW * 0.42) / PW)
+    }
+    const ex = narrow ? 0 : viewW * 0.22, ey = viewH * (narrow ? 0.17 : 0.02), ek = Math.min((viewH * (narrow ? 0.066 : 0.116)), (viewW * (narrow ? 0.8 : 0.4)) / PW)
     s.x += (lerp(hx, ex, e) - s.x) * d(9)
     s.y += (lerp(hy, ey, e) - s.y) * d(9)
     s.k += (lerp(hk, ek, e) - s.k) * d(9)
@@ -200,42 +214,50 @@ export function mountDevice(canvas, stage) {
 
     const nx = calm ? 0 : clamp((sig.x / vw) * 2 - 1, -1, 1), ny = calm ? 0 : clamp((sig.y / vh) * 2 - 1, -1, 1)
     for (const [a, v] of [['x', 'vx'], ['y', 'vy']]) {
-      kick[v] += (-kick[a] * 90 - kick[v] * 9) * dt
-      kick[a] += kick[v] * dt
+      fling[v] += (-fling[a] * 70 - fling[v] * 7) * dt
+      fling[a] += fling[v] * dt
     }
-    const spin = kick.spin * damp(dt, 5); kick.spin -= spin
-    watch.rotation.z = lerp(0, 0, e)
+    twirl.a *= calm ? 0 : Math.exp(-dt * 2.2)
+
     rig.position.set(s.x, s.y, 0)
     rig.scale.setScalar(s.k)
-    s.rx += (lerp(ny * 0.42 + 0.06, -0.98 + ny * 0.14, e) - s.rx) * d(7)
-    s.ry += (lerp(nx * 0.62 - 0.12, nx * 0.2, e) - s.ry) * d(7)
-    s.rz += (lerp(-0.05 - nx * 0.05, 0.62 + nx * 0.12, e) - s.rz) * d(7)
-    rig.rotation.set(s.rx + kick.x, s.ry + kick.y, 0)
-    watch.rotation.z = s.rz + (watch.userData.spin = (watch.userData.spin || 0) + spin)
-
-    layers.forEach((g, i) => {
-      const near = clamp(1 - Math.abs(s.at - i))
-      s.lift[i] = near * s.ex
-      const gap = 1.02
-      g.position.z = lerp(packed[i], (2 - i) * gap, s.ex)
-      // The active layer slides out of the pile towards the viewer
-      g.position.x = s.lift[i] * -0.55
-      g.position.y = s.lift[i] * -0.55
-      g.scale.setScalar(1 + s.lift[i] * 0.1)
-    })
-    loop.position.z = -s.ex * 7
-    band.opacity = clamp(1 - s.ex * 2.2)
-    loop.visible = band.opacity > 0.01
-    crown.rotation.x = st.scroll * 0.012
-    discs.forEach((c, i) => { c.rotation.y = t * 0.0012 * (i % 2 ? 1 : -1) })
+    s.ry += (nx - s.ry) * d(7)
+    person.rotation.y = s.ry * 0.2
+    person.position.x = -s.ry * 0.05 * (1 - s.ex)
 
     const f = FINISHES[current.name]
+    if (you) {
+      const u = you.material.uniforms
+      const lx = sig.x / vw - 0.5 - s.x / viewW, ly = sig.y / vh - 0.5 + (s.y + PH * 0.55 * s.k) / viewH
+      const l = Math.hypot(lx, ly) || 1
+      u.dir.value.set(lx / l, -ly / l)
+      u.light.value.lerp(target.set(f.field), d(6))
+      const near = 1 - 0.55 * s.ex
+      ;['band', 'pale', 'deep'].forEach((c, i) => {
+        const m = echoes[i], n = i + 1, a = t * 0.011 + i * 2.1
+        m.material.uniforms.light.value.lerp(target.set(f[s.ex > 0.5 && c === 'deep' ? 'field' : c]), d(6))
+        m.position.x = near * n * (-0.045 - s.ry * 0.05 + fling.x * 0.62 + Math.cos(a) * twirl.a * 0.3)
+        m.position.y = Math.max(-0.06, near * n * (0.012 + fling.y * 0.45 + Math.sin(a) * twirl.a * 0.2))
+      })
+    }
+
+    // The pile comes into view under the photo, tips towards the viewer and opens
+    pile.visible = s.ex > 0.01
+    s.rz += (0.62 + nx * 0.14 - s.rz) * d(7)
+    pile.rotation.set(lerp(-1.75, -1.0 + ny * 0.07, s.ex), 0, 0) // edge-on at first, so nothing shows behind the photo
+    layers.forEach((g, i) => {
+      s.lift[i] = i ? clamp(1 - Math.abs(s.at - i)) * s.ex : 0
+      g.rotation.z = s.rz
+      g.position.set(0, s.lift[i] * -0.75, lerp(-0.13 * i, -0.84 * i, s.ex) - 0.0625)
+      g.scale.setScalar(1 + s.lift[i] * 0.1)
+    })
+    discs.forEach((c, i) => { c.rotation.y = t * 0.0012 * (i % 2 ? 1 : -1) })
+
     colours.forEach(([m, k]) => m.color.lerp(target.set(f[k]), d(6)))
-    if (t - s.faceAt > 32) { s.faceAt = t; face.draw(t, f, st, { x: s.x / viewW, y: -s.y / viewH }); tex.needsUpdate = true }
+    if (pile.visible && t - s.drawnAt > 32) { s.drawnAt = t; screen.draw(t, f, st.active); tex.needsUpdate = true }
     renderer.render(scene, cam)
-    first = false
+    if (you) first = false
   })
 
   return () => { stop(); offs.forEach((o) => o()); removeEventListener('resize', size); renderer.dispose(); pm.dispose() }
 }
-export { FACE_W, FACE_H }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { on, onFrame, sig, calm } from './signals.js'
 import { FINISHES, NAMES, current } from './finish.js'
 import { LAYERS, LINKS, MORE, SPECS } from './data.js'
+import photo from './abdessamad.webp'
 import Wake from './Wake.jsx'
 import Name from './Name.jsx'
 import Moqaf from './work/Moqaf.jsx'
@@ -14,7 +15,7 @@ const clamp = (v) => Math.min(1, Math.max(0, v))
 
 export default function App() {
   const [finish, setFinish] = useState('orange')
-  const canvas = useRef(), hero = useRef(), stack = useRef(), work = useRef(), end = useRef()
+  const canvas = useRef(), stack = useRef(), work = useRef()
 
   useEffect(() => {
     current.name = finish
@@ -29,7 +30,7 @@ export default function App() {
     const blocks = [...stack.current.children]
     const stage = () => {
       const vh = innerHeight
-      const st = stack.current.getBoundingClientRect(), wk = work.current.getBoundingClientRect(), en = end.current.getBoundingClientRect()
+      const st = stack.current.getBoundingClientRect(), wk = work.current.getBoundingClientRect()
       const atEnd = wk.bottom < vh
       let active = 0, best = Infinity
       blocks.slice(1).forEach((b, i) => {
@@ -38,12 +39,12 @@ export default function App() {
       })
       const explode = atEnd ? 0 : clamp((vh * 0.75 - st.top) / (vh * 0.9))
       document.documentElement.dataset.ground = !atEnd && st.top < vh * 0.55 ? 'deep' : 'field'
-      return { hidden: wk.top <= 0 && wk.bottom >= vh, mode: atEnd ? 'end' : 'story', explode, active, scroll: scrollY, end: en.top }
+      return { hidden: wk.top <= 0 && wk.bottom >= vh, mode: atEnd ? 'end' : 'story', explode, active }
     }
     let stop = () => {}, dead = false
     const offGround = onFrame(stage) // keeps the ground right even without WebGL
-    import('./device.js')
-      .then(({ mountDevice }) => { if (!dead) stop = mountDevice(canvas.current, stage) })
+    import('./scene.js')
+      .then(({ mountScene }) => { if (!dead) stop = mountScene(canvas.current, stage) })
       .catch(() => document.documentElement.classList.add('no-gl'))
     return () => { dead = true; stop(); offGround() }
   }, [])
@@ -51,7 +52,7 @@ export default function App() {
   return (
     <>
       <div className="ground" aria-hidden="true" />
-      <canvas ref={canvas} className="device" aria-hidden="true" />
+      <canvas ref={canvas} className="scene" role="img" aria-label="Abdessamad, in a blue sweatshirt and sunglasses, looking up. While you scroll, the photo stands on five layers of the stack." />
       <Wake />
 
       <header className="nav">
@@ -66,8 +67,9 @@ export default function App() {
       </header>
 
       <main>
-        <section className="hero" id="top" ref={hero}>
+        <section className="hero" id="top">
           <Name />
+          <img className="still" src={photo} alt="" />
           <div className="pitch">
             <p>Full-stack developer. I build the interface, the service behind it and the server underneath.</p>
           </div>
@@ -79,7 +81,7 @@ export default function App() {
         </section>
 
         <section className="stack" id="stack" ref={stack} data-tone="field">
-          <div className="layer open"><h2>The full stack, taken apart.</h2></div>
+          <div className="layer open"><h2>The full stack I stand on.</h2></div>
           {LAYERS.map((l) => (
             <div className="layer" key={l.name}>
               <div>
@@ -115,7 +117,7 @@ export default function App() {
           </section>
         </div>
 
-        <section className="end" id="contact" ref={end}>
+        <section className="end" id="contact">
           <div>
             <h2>Need an intern who goes all the way down?</h2>
             <p>I can start with your frontend, your API or your containers. Write to me and I will answer.</p>
