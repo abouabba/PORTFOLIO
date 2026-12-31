@@ -37,8 +37,9 @@ p { text-wrap: pretty; }
 .nav { position: fixed; inset: 0 0 auto; z-index: 8; display: flex; align-items: center; gap: clamp(14px, 2.4vw, 36px); padding: 14px var(--gut); pointer-events: none; }
 .nav > * { pointer-events: auto; }
 .nav a { text-decoration: none; padding: 10px 0; }
-.nav .me { gap: .3em; white-space: nowrap; font-weight: 650; margin-right: auto; }
+.nav .me { white-space: nowrap; font-weight: 650; margin-right: auto; }
 .nav nav, .nav .me, .finishes { background: var(--ink); color: var(--pale); border-radius: 99px; height: 44px; display: flex; align-items: center; padding: 0 20px; gap: 22px; font-size: 16px; }
+.nav .me { gap: .3em; }
 .nav nav a:hover, .nav nav a[aria-current] { color: var(--field); }
 .menu { display: none; height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--ink); color: var(--pale); font-weight: 600; font-size: 16px; }
 .skip { position: fixed; z-index: 10; top: 12px; left: 50%; transform: translate(-50%, -80px); background: var(--ink); color: var(--pale); padding: 12px 22px; border-radius: 99px; }
