@@ -5,7 +5,7 @@ export const sig = {
   tx: innerWidth / 2, ty: innerHeight / 2, // raw position in px
   vx: 0, vy: 0, speed: 0, // px per ms, decays to 0
   heading: 0, dir: 'right', // where the pointer is going
-  turns: 0, turnAt: -1e9, shakeAt: -1e9,
+  turns: 0, key: '', turnAt: -1e9, shakeAt: -1e9,
   lastMove: performance.now(),
   tone: 'ink',
 }
@@ -69,6 +69,13 @@ addEventListener('touchmove', (e) => {
   move(e.touches[0].clientX, e.touches[0].clientY)
 }, { passive: true })
 addEventListener('pointerdown', () => { emit('press') })
+
+// Only printable keys, and never what is typed into a field
+addEventListener('keydown', (e) => {
+  if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea')) return
+  sig.key = e.key.toUpperCase()
+  emit('key')
+})
 
 const frames = new Set()
 export const onFrame = (fn) => { frames.add(fn); return () => frames.delete(fn) }

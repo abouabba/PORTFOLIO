@@ -75,7 +75,7 @@ p { text-wrap: pretty; }
   [data-ground='deep'] .act .line { border-color: var(--pale); }
 }
 
-/* The pile of layers */
+/* The rack */
 .stack { position: relative; z-index: 2; color: var(--pale); }
 .layer { min-height: 115vh; display: flex; align-items: center; padding: 0 var(--gut); }
 .layer > div { width: min(34rem, 42vw); }

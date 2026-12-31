@@ -52,7 +52,7 @@ export default function App() {
   return (
     <>
       <div className="ground" aria-hidden="true" />
-      <canvas ref={canvas} className="scene" role="img" aria-label="Abdessamad, in a blue sweatshirt and sunglasses, looking up. While you scroll, the photo stands on five layers of the stack." />
+      <canvas ref={canvas} className="scene" role="img" aria-label="Abdessamad, in a blue sweatshirt and sunglasses, looking up. While you scroll, the photo stands on a rack of five servers, one for each part of the stack." />
       <Wake />
 
       <header className="nav">

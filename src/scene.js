@@ -1,34 +1,17 @@
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, Shape, Path, ExtrudeGeometry, ShapeGeometry,
-  CylinderGeometry, TorusGeometry, PlaneGeometry, ShaderMaterial, TextureLoader, Vector2, MeshStandardMaterial, MeshPhysicalMaterial,
-  MeshBasicMaterial, CanvasTexture, SRGBColorSpace, PMREMGenerator, DirectionalLight, Color, NeutralToneMapping,
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, CylinderGeometry, PlaneGeometry, ShaderMaterial,
+  TextureLoader, Vector2, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace,
+  PMREMGenerator, DirectionalLight, Color, NeutralToneMapping,
 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { sig, calm, on, onFrame } from './signals.js'
 import { FINISHES, current } from './finish.js'
-import { createScreen } from './screen.js'
+import { createPanel } from './panel.js'
+import { createKeycaps } from './keycaps.js'
 import photo from './abdessamad.webp'
 
-const W = 2.5, H = 3.0, R = 0.78 // size and corner radius of a layer
-
-function squircle(w, h, r, target = new Shape()) {
-  const x = -w / 2, y = -h / 2, k = r * 0.38
-  target.moveTo(x + r, y)
-  target.lineTo(x + w - r, y); target.bezierCurveTo(x + w - k, y, x + w, y + k, x + w, y + r)
-  target.lineTo(x + w, y + h - r); target.bezierCurveTo(x + w, y + h - k, x + w - k, y + h, x + w - r, y + h)
-  target.lineTo(x + r, y + h); target.bezierCurveTo(x + k, y + h, x, y + h - k, x, y + h - r)
-  target.lineTo(x, y + r); target.bezierCurveTo(x, y + k, x + k, y, x + r, y)
-  return target
-}
-
-function slab(w, h, r, depth, bevel = 0.03, hole) {
-  const s = squircle(w - bevel * 2, h - bevel * 2, r - bevel)
-  if (hole) s.holes.push(squircle(hole.w, hole.h, hole.r, new Path()))
-  const g = new ExtrudeGeometry(s, { depth: depth - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 5, curveSegments: 20 })
-  g.translate(0, 0, -(depth - bevel * 2) / 2)
-  return g
-}
+const W = 3.1, D = 2.7, U = 0.62, STEP = 0.7 // a server: width, depth, height, and the distance to the next one
 
 // The cutout is a flat, untouched photo. Only the light on its edge changes, it comes from the pointer.
 const PH = 3.3, PW = (PH * 1448) / 1500
@@ -91,57 +74,74 @@ export function mountScene(canvas, stage) {
   const steel = new MeshStandardMaterial({ color: '#d9d4cc', roughness: 0.24, metalness: 1 })
   const dark = new MeshStandardMaterial({ color: '#0d0a08', roughness: 0.4, metalness: 0.4 })
 
-  const rig = new Group(), pile = new Group(), person = new Group()
-  rig.add(pile, person); scene.add(rig)
-  const layers = Array.from({ length: 5 }, () => { const g = new Group(); pile.add(g); return g })
-  const [glass, logic, data, crates, core] = layers
+  const rig = new Group(), rack = new Group(), person = new Group()
+  rig.add(rack, person); scene.add(rig)
+  const units = Array.from({ length: 5 }, () => { const g = new Group(); rack.add(g); return g })
   const add = (g, geo, mat, x = 0, y = 0, z = 0) => { const m = new Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m }
+  const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, 3, r)
 
-  // 1. Interface: the live screen that the cutout stands on
-  const screen = createScreen()
-  const tex = new CanvasTexture(screen.canvas)
+  // The cabinet. Its roof is at y = 0, which is where the person stands.
+  const tall = STEP * 5 + 0.1
+  add(rack, box(W + 0.5, 0.16, D + 0.3, 0.06), body, 0, -0.08, 0)
+  add(rack, box(W + 0.5, 0.24, D + 0.3, 0.06), body, 0, -tall - 0.26, 0)
+  for (const x of [-1, 1]) for (const z of [-1, 1]) add(rack, box(0.17, tall, 0.17, 0.04), body, x * (W / 2 + 0.14), -tall / 2 - 0.15, z * (D / 2 - 0.02))
+  rack.add(grid(box(0.045, 0.07, 0.02, 0.008), dark, Array.from({ length: 40 }, (_, i) => [(i % 2 ? 1 : -1) * (W / 2 + 0.14), -0.3 - Math.floor(i / 2) * (tall / 20.5), D / 2 + 0.07])))
+  for (const x of [-1, 1]) for (const z of [-1, 1]) add(rack, new CylinderGeometry(0.12, 0.12, 0.14, 24), dark, x * (W / 2), -tall - 0.44, z * (D / 2 - 0.2))
+
+  // Five servers: an open tray with a live front panel
+  const panel = createPanel()
+  const tex = new CanvasTexture(panel.canvas)
   tex.colorSpace = SRGBColorSpace
   tex.anisotropy = 8
-  add(glass, slab(W - 0.2, H - 0.2, R - 0.1, 0.12, 0.05), new MeshPhysicalMaterial({ color: '#050403', roughness: 0.08, clearcoat: 1 }))
-  const sw = W - 0.34, sh = H - 0.34
-  const screenGeo = new ShapeGeometry(squircle(sw, sh, R - 0.17), 24)
-  const p = screenGeo.attributes.position, uv = screenGeo.attributes.uv
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / sw + 0.5, p.getY(i) / sh + 0.5)
-  add(glass, screenGeo, new MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 0, 0.0625)
+  const front = new MeshBasicMaterial({ map: tex, toneMapped: false })
+  units.forEach((g, i) => {
+    add(g, box(W, 0.05, D, 0.02), board, 0, -U / 2 + 0.03, 0)
+    for (const x of [-1, 1]) add(g, box(0.05, U - 0.12, D, 0.02), steel, x * (W / 2 - 0.03), -0.04, 0)
+    add(g, box(W, U - 0.12, 0.05, 0.02), steel, 0, -0.04, -D / 2 + 0.03)
+    add(g, box(W, U, 0.1, 0.03), dark, 0, 0, D / 2)
+    const plate = new PlaneGeometry(W - 0.06, U - 0.05), uv = plate.attributes.uv
+    for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / panel.rows)
+    add(g, plate, front, 0, 0, D / 2 + 0.056)
+    for (const x of [-1, 1]) add(g, box(0.06, U - 0.16, 0.1, 0.025), steel, x * (W / 2 - 0.06), 0, D / 2 + 0.11)
+  })
+  const [ui, api, data, crates, core] = units
+  const floor = -U / 2 + 0.06
 
-  // 2. Services: a logic board
-  add(logic, slab(W - 0.3, H - 0.3, R - 0.15, 0.07, 0.015), board)
-  add(logic, new RoundedBoxGeometry(1.0, 1.0, 0.12, 3, 0.04), chip, -0.25, 0.35, 0.08)
-  add(logic, new RoundedBoxGeometry(0.62, 0.62, 0.04, 3, 0.02), hot, -0.25, 0.35, 0.155)
-  logic.add(grid(new RoundedBoxGeometry(0.34, 0.24, 0.1, 2, 0.02), chip, [[0.72, 0.8, 0.07], [0.72, 0.48, 0.07], [0.72, 0.16, 0.07], [-0.7, -0.62, 0.07], [-0.28, -0.62, 0.07]]))
-  logic.add(grid(new RoundedBoxGeometry(0.09, 0.05, 0.05, 1, 0.01), steel, Array.from({ length: 33 }, (_, i) => [0.2 + (i % 6) * 0.14, -0.45 - Math.floor(i / 6) * 0.13, 0.055])))
+  // 1. Interface: a graphics card and memory
+  add(ui, box(2.3, 0.3, 0.8), chip, 0, floor + 0.16, 0.45)
+  for (const x of [-0.7, 0, 0.7]) add(ui, new CylinderGeometry(0.3, 0.3, 0.04, 36), hot, x, floor + 0.33, 0.45)
+  ui.add(grid(box(1.9, 0.3, 0.06, 0.015), body, [0, 1, 2, 3].map((i) => [0, floor + 0.16, -0.25 - i * 0.2])))
 
-  // 3. Data: platters
-  add(data, slab(W - 0.3, H - 0.3, R - 0.15, 0.07, 0.015), dark)
+  // 2. Services: two processors with coolers, ports in between
+  for (const x of [-0.8, 0.8]) {
+    add(api, box(1.0, 0.1, 1.0), chip, x, floor + 0.05, 0.1)
+    api.add(grid(box(0.86, 0.28, 0.045, 0.01), steel, Array.from({ length: 9 }, (_, i) => [x, floor + 0.23, -0.26 + i * 0.09])))
+  }
+  add(api, box(0.36, 0.24, 1.6), hot, 0, floor + 0.13, 0.1)
+  api.add(grid(box(0.3, 0.1, 0.18, 0.02), dark, Array.from({ length: 8 }, (_, i) => [-1.2 + i * 0.34, floor + 0.06, -0.95])))
+
+  // 3. Data: disks
   const discs = []
-  for (const [x, y, r] of [[-0.42, 0.55, 0.52], [0.52, -0.2, 0.42], [-0.42, -0.72, 0.36]]) {
-    for (let i = 0; i < 3; i++) {
-      const d = add(data, new CylinderGeometry(r, r, 0.05, 48), i === 1 ? hot : steel, x, y, 0.07 + i * 0.075)
-      d.rotation.x = Math.PI / 2
-      discs.push(d)
-    }
+  for (const [x, z] of [[-0.95, 0.5], [0, 0.5], [0.95, 0.5], [-0.95, -0.55], [0, -0.55], [0.95, -0.55]]) {
+    for (let i = 0; i < 3; i++) discs.push(add(data, new CylinderGeometry(0.42, 0.42, 0.055, 48), i === 1 ? hot : steel, x, floor + 0.06 + i * 0.09, z))
+    add(data, new CylinderGeometry(0.1, 0.1, 0.32, 24), dark, x, floor + 0.16, z)
   }
 
-  // 4. Containers: crates on a tray
-  add(crates, slab(W - 0.3, H - 0.3, R - 0.15, 0.07, 0.015), board)
+  // 4. Containers: shipping containers
   const cells = [], hotCells = []
-  for (let y = 0; y < 5; y++) for (let x = 0; x < 4; x++) {
-    if ((x === 0 || x === 3) && (y === 0 || y === 4)) continue
-    ;((x + y * 2) % 5 === 0 ? hotCells : cells).push([(x - 1.5) * 0.48, (y - 2) * 0.48, 0.13])
-  }
-  const crate = new RoundedBoxGeometry(0.42, 0.42, 0.2, 2, 0.03)
+  for (let x = 0; x < 4; x++) for (let z = 0; z < 3; z++) (((x + z * 2) % 4 === 1) ? hotCells : cells).push([(x - 1.5) * 0.71, floor + 0.17, (z - 1) * 0.78])
+  const crate = box(0.64, 0.32, 0.7, 0.02)
   crates.add(grid(crate, body, cells), grid(crate, hot, hotCells))
-  crates.add(grid(new RoundedBoxGeometry(0.02, 0.32, 0.02, 1, 0.005), dark, [...cells, ...hotCells].flatMap(([x, y]) => [-0.1, 0, 0.1].map((o) => [x + o, y, 0.235]))))
+  crates.add(grid(box(0.03, 0.02, 0.6, 0.006), dark, [...cells, ...hotCells].flatMap(([x, y, z]) => [-0.2, -0.07, 0.07, 0.2].map((o) => [x + o, y + 0.16, z]))))
 
-  // 5. Core: case, back and coil
-  add(core, slab(W, H, R, 0.62, 0.12, { w: W - 0.42, h: H - 0.42, r: R - 0.18 }), body, 0, 0, 0.18)
-  add(core, slab(W - 0.16, H - 0.16, R - 0.08, 0.08, 0.02), dark, 0, 0, -0.05)
-  for (let i = 0; i < 7; i++) add(core, new TorusGeometry(0.3 + i * 0.085, 0.024, 8, 72), i % 3 === 2 ? hot : steel, 0, 0, 0.03)
+  // 5. Core: one bare processor on its board, with traces
+  add(core, box(1.25, 0.12, 1.25), chip, 0, floor + 0.07, 0)
+  add(core, box(0.78, 0.08, 0.78), hot, 0, floor + 0.16, 0)
+  core.add(grid(box(0.05, 0.03, 0.5, 0.01), steel, Array.from({ length: 20 }, (_, i) => [-0.52 + (i % 10) * 0.115, floor + 0.02, i < 10 ? 0.92 : -0.92])))
+  core.add(grid(box(0.62, 0.03, 0.05, 0.01), steel, Array.from({ length: 20 }, (_, i) => [i < 10 ? 1.0 : -1.0, floor + 0.02, -0.52 + (i % 10) * 0.115])))
+
+  const caps = createKeycaps()
+  scene.add(caps.group)
 
   // The person, and three flat silhouettes behind that the pointer throws around
   const plane = new PlaneGeometry(PW, PH)
@@ -186,7 +186,7 @@ export function mountScene(canvas, stage) {
   size()
   addEventListener('resize', size)
 
-  const s = { x: 0, y: 0, k: 1, ex: 0, ry: 0, rz: 0, at: 0, lift: [0, 0, 0, 0, 0], drawnAt: 0 }
+  const s = { x: 0, y: 0, k: 1, ex: 0, ry: 0, rz: -0.5, out: [0, 0, 0, 0, 0], drawnAt: 0 }
   let first = true
   const stop = onFrame((t, dt) => {
     const st = stage() // { hidden, mode, explode, active }
@@ -205,12 +205,11 @@ export function mountScene(canvas, stage) {
       hy = narrow ? -viewH * 0.09 : -viewH * 0.55
       hk = narrow ? Math.min((viewH * 0.48) / PH, (viewW * 0.9) / PW) : Math.min((viewH * 0.9) / PH, (viewW * 0.42) / PW)
     }
-    const ex = narrow ? 0 : viewW * 0.22, ey = viewH * (narrow ? 0.17 : 0.02), ek = Math.min((viewH * (narrow ? 0.066 : 0.116)), (viewW * (narrow ? 0.8 : 0.4)) / PW)
+    const ex = narrow ? 0 : viewW * 0.22, ey = viewH * (narrow ? 0.17 : 0.055), ek = Math.min((viewH * (narrow ? 0.062 : 0.104)), (viewW * (narrow ? 0.8 : 0.4)) / PW)
     s.x += (lerp(hx, ex, e) - s.x) * d(9)
     s.y += (lerp(hy, ey, e) - s.y) * d(9)
     s.k += (lerp(hk, ek, e) - s.k) * d(9)
     s.ex += (e - s.ex) * d(9)
-    s.at += (st.active - s.at) * d(7)
 
     const nx = calm ? 0 : clamp((sig.x / vw) * 2 - 1, -1, 1), ny = calm ? 0 : clamp((sig.y / vh) * 2 - 1, -1, 1)
     for (const [a, v] of [['x', 'vx'], ['y', 'vy']]) {
@@ -241,23 +240,22 @@ export function mountScene(canvas, stage) {
       })
     }
 
-    // The pile comes into view under the photo, tips towards the viewer and opens
-    pile.visible = s.ex > 0.01
-    s.rz += (0.62 + nx * 0.14 - s.rz) * d(7)
-    pile.rotation.set(lerp(-1.75, -1.0 + ny * 0.07, s.ex), 0, 0) // edge-on at first, so nothing shows behind the photo
-    layers.forEach((g, i) => {
-      s.lift[i] = i ? clamp(1 - Math.abs(s.at - i)) * s.ex : 0
-      g.rotation.z = s.rz
-      g.position.set(0, s.lift[i] * -0.75, lerp(-0.13 * i, -0.84 * i, s.ex) - 0.0625)
-      g.scale.setScalar(1 + s.lift[i] * 0.1)
+    // The rack comes into view under the person and tips so that its roof shows. The active server slides out.
+    rack.visible = s.ex > 0.01
+    rack.rotation.set(lerp(-0.35, 0.44 + ny * 0.06, s.ex), s.rz, 0)
+    s.rz += (-0.5 + nx * 0.16 - s.rz) * d(7)
+    units.forEach((g, i) => {
+      s.out[i] += ((st.active === i && s.ex > 0.85 ? 1 : 0) - s.out[i]) * d(6)
+      g.position.set(0, -0.16 - U / 2 - 0.05 - i * STEP, s.out[i] * 1.4)
     })
-    discs.forEach((c, i) => { c.rotation.y = t * 0.0012 * (i % 2 ? 1 : -1) })
+    discs.forEach((c) => { c.rotation.y = t * 0.004 })
+    caps.update(t, dt, { viewW, viewH, narrow, show: st.mode === 'end' ? 0 : clamp(1 - st.explode * 1.5), up: (scrollY / vh) * viewH, f, ease: d(6) })
 
     colours.forEach(([m, k]) => m.color.lerp(target.set(f[k]), d(6)))
-    if (pile.visible && t - s.drawnAt > 32) { s.drawnAt = t; screen.draw(t, f, st.active); tex.needsUpdate = true }
+    if (rack.visible && t - s.drawnAt > 32) { s.drawnAt = t; panel.draw(t, f, s.ex > 0.85 ? st.active : -1); tex.needsUpdate = true }
     renderer.render(scene, cam)
     if (you) first = false
   })
 
-  return () => { stop(); offs.forEach((o) => o()); removeEventListener('resize', size); renderer.dispose(); pm.dispose() }
+  return () => { stop(); offs.forEach((o) => o()); caps.dispose(); removeEventListener('resize', size); renderer.dispose(); pm.dispose() }
 }
