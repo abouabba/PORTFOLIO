@@ -161,6 +161,7 @@ export function mountScene(canvas, stage) {
       echoes.push(m); person.add(m)
     }
     person.visible = true
+    document.documentElement.classList.add('gl')
   })
 
     const colours = [[body, 'body'], [hot, 'field'], [board, 'deep']]
@@ -198,7 +199,7 @@ export function mountScene(canvas, stage) {
     const e = ease(st.explode)
 
     // The origin of the rig is the point where the cutout stands. In the first and last scene that is below the screen.
-    let hx = 0, hy = -viewH * 0.55, hk = Math.min((viewH * 0.86) / PH, (viewW * 0.44) / PW)
+    let hx = 0, hy = -viewH * 0.55, hk = Math.min((viewH * 0.86) / PH, (viewW * (vw < 1000 ? 0.36 : 0.44)) / PW)
     if (narrow) { hy = -viewH * 0.27; hk = Math.min((viewH * 0.6) / PH, (viewW * 0.98) / PW) }
     if (st.mode === 'end') {
       hx = narrow ? 0 : viewW * 0.27

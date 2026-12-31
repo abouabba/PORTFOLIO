@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { LINKS } from '../data.js'
+import Meta from './Meta.jsx'
 import { calm } from '../signals.js'
 
 const REQS = {
   'GET /': { route: 'location /, index.html', work: 'Read the file', res: '200 OK', body: 'index.html' },
   'GET /cgi-bin/hello.py': { route: 'location /cgi-bin', work: 'fork, execve, read the pipe', res: '200 OK', body: 'output of hello.py', mine: true },
+  'GET /cgi-bin/slow.py': { route: 'location /cgi-bin', work: 'No answer after 5 s, kill the process', res: '504', body: 'CGI timeout', mine: true },
   'GET /nowhere': { route: 'no such file', work: 'Load the error page', res: '404 Not Found', body: 'errors/404.html' },
 }
 
@@ -22,6 +24,7 @@ export default function Webserv() {
     <section className="web">
       <h2>Webserv</h2>
       <p>An HTTP/1.1 server in C++98, built by three. I worked on the config file, the routing and the CGI. <a href={LINKS.webserv}>Read the code</a></p>
+      <Meta items={[['Team', '3 people'], ['Year', '2026'], ['Built with', 'C++98, sockets, epoll']]} />
       <div className="reqs" role="group" aria-label="Send a request">
         {Object.keys(REQS).map((k) => <button key={k} aria-pressed={k === req} onClick={() => send(k)}>{k}</button>)}
       </div>

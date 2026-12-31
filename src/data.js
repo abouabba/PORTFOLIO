@@ -43,6 +43,21 @@ export const SPECS = [
   ['Available', '4 to 6 month internship, remote'],
 ]
 
+// The dates come from the history of each repository
+export const PATH = [
+  ['2024', 'Baccalaureate, then a C programming certificate from CodinGame. In November I joined 1337, the 42 Network school in Khouribga.'],
+  ['2025', 'C and Unix. A shell with one teammate, then a 3D engine with the same one.'],
+  ['2026', 'C++, containers and the web. An HTTP server, a container setup, and Moqaf, which closed the common core.'],
+  ['Next', 'A 4 to 6 month internship in a team that ships to real users.'],
+]
+
+export const DECISIONS = [
+  ['A company only sees its own data', 'The company id comes from the signed session and never from the request. Every project and expense query carries it.'],
+  ['Errors that help the interface', 'Expired session, wrong role, missing project and invalid field each get their own status and a message that the form can show.'],
+  ['Other services can go down', 'The worker list comes from another service. If that one stops, mine answers with a clear 502 and the rest of the dashboard keeps working.'],
+  ['One request for analytics', 'Bookings from one service and expenses from my database are merged on the server, with the date range capped at 366 days.'],
+]
+
 export const MORE = [
   ['Philosophers', 'Threads and mutexes in C', gh + 'abouabba/philo'],
   ['Push_swap', 'Sorting with two stacks', gh + 'abouabba/PUSH_SWAP'],

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { LINKS } from '../data.js'
+import Meta from './Meta.jsx'
 import { run } from './shell.js'
 
 export default function Minishell() {
@@ -26,7 +27,8 @@ export default function Minishell() {
   return (
     <section className="mini" data-tone="field">
       <h2>Minishell</h2>
-      <p>A Bash-like shell in C, built by two. Parsing, pipes, redirections, heredocs, signals. <a href={LINKS.minishell}>Read the code</a></p>
+      <p>A Bash-like shell in C, built by two. Parsing, pipes, redirections, heredocs, signals. This one is a small copy for your browser. <a href={LINKS.minishell}>Read the code</a></p>
+      <Meta items={[['Team', '2 people'], ['Year', '2025'], ['Built with', 'C, POSIX']]} />
       <div className="term">
         <div className="screen" ref={screen} role="log" tabIndex={0} aria-label="Shell output">
           {log.map((l, i) => (<div key={i}><p><span>$</span> {l.cmd}</p>{l.out && <pre>{l.out}</pre>}</div>))}

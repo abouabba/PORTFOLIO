@@ -31,7 +31,7 @@ npm run dev
 | `src/abdessamad.webp` | The cutout photo. To change it, use a transparent image and set its size in `scene.js`. |
 | `src/finish.js`, `src/styles.css` | The three colour finishes, defined in both. |
 | `src/work/` | One file per project. |
-| `public/` | The CV and the icon. |
+| `public/` | The CV, the icons, the image shown when the link is shared, and the 404 page. |
 
 ## Go live
 

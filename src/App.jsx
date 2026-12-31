@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { on, onFrame, sig, calm } from './signals.js'
 import { FINISHES, NAMES, current } from './finish.js'
-import { LAYERS, LINKS, MORE, SPECS } from './data.js'
+import { LAYERS, LINKS, MORE, PATH, SPECS } from './data.js'
 import photo from './abdessamad.webp'
 import Wake from './Wake.jsx'
 import Name from './Name.jsx'
@@ -10,6 +10,8 @@ import Cub3D from './work/Cub3D.jsx'
 import Minishell from './work/Minishell.jsx'
 import Webserv from './work/Webserv.jsx'
 import Inception from './work/Inception.jsx'
+import Nav from './Nav.jsx'
+import Clock from './Clock.jsx'
 
 const clamp = (v) => Math.min(1, Math.max(0, v))
 
@@ -55,16 +57,8 @@ export default function App() {
       <canvas ref={canvas} className="scene" role="img" aria-label="Abdessamad, in a blue sweatshirt and sunglasses, looking up. While you scroll, the photo stands on a rack of five servers, one for each part of the stack." />
       <Wake />
 
-      <header className="nav">
-        <a className="me" href="#top">Abdessamad Bouabbadi</a>
-        <nav aria-label="Main">
-          <a href="#stack">Stack</a>
-          <a href="#work">Work</a>
-          <a href="#specs">Specs</a>
-          <a href="#contact">Contact</a>
-        </nav>
-        <Finishes value={finish} set={setFinish} />
-      </header>
+      <a className="skip" href="#work">Skip to the work</a>
+      <Nav><Finishes value={finish} set={setFinish} /></Nav>
 
       <main>
         <section className="hero" id="top">
@@ -109,6 +103,18 @@ export default function App() {
               ))}
             </ul>
           </section>
+          <section className="about" id="about">
+            <div className="head">
+              <h2>About</h2>
+              <div>
+                <p>I am a software engineering student at 1337, the 42 Network school in Khouribga, Morocco. There are no lectures there: you get a project, you build it, and other students review your code line by line.</p>
+                <p>That is how I went from writing my own printf in C to owning a service in a team of four. I like knowing what happens under the tool I am using.</p>
+              </div>
+            </div>
+            <ol>
+              {PATH.map(([y, t]) => <li key={y}><h3>{y}</h3><p>{t}</p></li>)}
+            </ol>
+          </section>
           <section className="specs" id="specs">
             <h2>Tech specs</h2>
             <dl>
@@ -119,17 +125,23 @@ export default function App() {
 
         <section className="end" id="contact">
           <div>
-            <h2>Need an intern who goes all the way down?</h2>
-            <p>I can start with your frontend, your API or your containers. Write to me and I will answer.</p>
+            <h2>Looking for a <span className="keep">full-stack</span> intern?</h2>
+            <p>I am open to a 4 to 6 month internship, remote. I can start on your frontend, your API or your containers.</p>
+            <Clock />
             <Email />
             <p className="links">
               <a href={LINKS.linkedin}>LinkedIn</a>
               <a href={LINKS.github}>GitHub</a>
-              <a href={LINKS.cv} download>CV (PDF)</a>
+              <a href={LINKS.cv} target="_blank" rel="noopener">CV (PDF)</a>
             </p>
           </div>
         </section>
       </main>
+      <footer>
+        <p>Abdessamad Bouabbadi, Khouribga, Morocco</p>
+        <p>Built with React and three.js. <a href={LINKS.github + '/PORTFOLIO'}>Source code</a></p>
+        <a href="#top">Back to top</a>
+      </footer>
     </>
   )
 }

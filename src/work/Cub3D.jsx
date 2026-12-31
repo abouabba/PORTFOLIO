@@ -100,7 +100,7 @@ export default function Cub3D() {
       <div className="card">
         <h2>Cub3D</h2>
         <p>A first-person engine in C: no 3D library, one ray per column of pixels. This one is the same idea rewritten for your browser.</p>
-        <p><a href={LINKS.cub3d}>Read the C code</a></p>
+        <p>Built with one teammate in 2025. <a href={LINKS.cub3d}>Read the C code</a></p>
       </div>
       <p className={'hint' + (walked ? ' gone' : '')}>Move to look, hold to walk</p>
     </section>
