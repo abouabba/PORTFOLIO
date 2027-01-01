@@ -1,6 +1,6 @@
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, CylinderGeometry, PlaneGeometry, ShaderMaterial,
-  TextureLoader, Vector2, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace,
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, CylinderGeometry, PlaneGeometry,
+  MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace,
   PMREMGenerator, DirectionalLight, Color, NeutralToneMapping,
 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -9,36 +9,11 @@ import { sig, calm, on, onFrame } from './signals.js'
 import { FINISHES, current } from './finish.js'
 import { createPanel } from './panel.js'
 import { createKeycaps } from './keycaps.js'
-import photo from './abdessamad.webp'
+import { createEditor } from './editor.js'
 
 const W = 3.1, D = 2.7, U = 0.62, STEP = 0.7 // a server: width, depth, height, and the distance to the next one
 
-// The cutout is a flat, untouched photo. Only the light on its edge changes, it comes from the pointer.
-const PH = 3.3, PW = (PH * 1448) / 1500
-const vertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }'
-const cutout = (map) => new ShaderMaterial({
-  transparent: true,
-  uniforms: { map: { value: map }, light: { value: new Color() }, dir: { value: new Vector2(0, 1) }, rim: { value: 0.4 } },
-  vertexShader: vertex,
-  fragmentShader: `uniform sampler2D map; uniform vec3 light; uniform vec2 dir; uniform float rim; varying vec2 vUv;
-    void main() {
-      vec4 c = texture2D(map, vUv);
-      if (c.a < .01) discard;
-      float edge = 0.;
-      for (int i = 1; i <= 6; i++) { vec2 p = vUv + dir * float(i) * .0045; edge += p.y > .995 || p.y < .005 ? 0. : 1. - texture2D(map, p).a; }
-      gl_FragColor = vec4(c.rgb + light * pow(edge / 6., 1.6) * rim * smoothstep(.03, .3, dot(c.rgb, vec3(.3, .6, .1))), c.a);
-      #include <colorspace_fragment>
-    }`,
-})
-const shape = (map) => new ShaderMaterial({
-  transparent: true, depthWrite: false,
-  uniforms: { map: { value: map }, light: { value: new Color() } },
-  vertexShader: vertex,
-  fragmentShader: `uniform sampler2D map; uniform vec3 light; varying vec2 vUv;
-    void main() { float a = texture2D(map, vUv).a; if (a < .01) discard; gl_FragColor = vec4(light, a);
-      #include <colorspace_fragment>
-    }`,
-})
+const LW = 3.2, LD = 2.15, LH = 2.1 // the laptop: width, depth, height of the lid
 
 function grid(geo, mat, cells) {
   const m = new InstancedMesh(geo, mat, cells.length)
@@ -74,13 +49,13 @@ export function mountScene(canvas, stage) {
   const steel = new MeshStandardMaterial({ color: '#d9d4cc', roughness: 0.24, metalness: 1 })
   const dark = new MeshStandardMaterial({ color: '#0d0a08', roughness: 0.4, metalness: 0.4 })
 
-  const rig = new Group(), rack = new Group(), person = new Group()
-  rig.add(rack, person); scene.add(rig)
+  const rig = new Group(), rack = new Group(), laptop = new Group()
+  rig.add(rack, laptop); scene.add(rig)
   const units = Array.from({ length: 5 }, () => { const g = new Group(); rack.add(g); return g })
   const add = (g, geo, mat, x = 0, y = 0, z = 0) => { const m = new Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m }
   const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, 3, r)
 
-  // The cabinet. Its roof is at y = 0, which is where the person stands.
+  // The cabinet. Its roof is at y = 0, which is where the laptop stands.
   const tall = STEP * 5 + 0.1
   add(rack, box(W + 0.5, 0.16, D + 0.3, 0.06), body, 0, -0.08, 0)
   add(rack, box(W + 0.5, 0.24, D + 0.3, 0.06), body, 0, -tall - 0.26, 0)
@@ -143,32 +118,39 @@ export function mountScene(canvas, stage) {
   const caps = createKeycaps()
   scene.add(caps.group)
 
-  // The person, and three flat silhouettes behind that the pointer throws around
-  const plane = new PlaneGeometry(PW, PH)
-  plane.translate(PW * 0.035, PH / 2, 0) // stand on the waist, which is a little left of the middle
-  person.visible = false
-  let you
-  const echoes = []
-  new TextureLoader().load(photo, (map) => {
-    map.colorSpace = SRGBColorSpace
-    map.anisotropy = 8
-    you = new Mesh(plane, cutout(map))
-    you.renderOrder = 5
-    person.add(you)
-    for (let i = 0; i < 3; i++) {
-      const m = new Mesh(plane, shape(map))
-      m.position.z = -0.12 * (i + 1); m.renderOrder = 4 - i
-      echoes.push(m); person.add(m)
-    }
-    person.visible = true
-    document.documentElement.classList.add('gl')
+  // The laptop: a base with keys, and a lid with a live screen
+  add(laptop, box(LW, 0.13, LD, 0.06), body, 0, 0.075, 0)
+  add(laptop, box(LW - 0.4, 0.02, 0.92, 0.01), dark, 0, 0.136, -0.28)
+  const keys = []
+  for (let z = 0; z < 5; z++) for (let x = 0; x < 13; x++) keys.push([(x - 6) * 0.212, 0.16, -0.64 + z * 0.178])
+  const spare = keys.splice(56, 5) // room for the space bar
+  laptop.add(grid(box(0.18, 0.04, 0.145, 0.015), chip, keys))
+  add(laptop, box(1.03, 0.04, 0.145, 0.015), hot, spare[2][0], 0.16, spare[2][2])
+  add(laptop, box(1.15, 0.012, 0.58, 0.005), steel, 0, 0.138, 0.62)
+  const lid = new Group()
+  lid.position.set(0, 0.13, -LD / 2 + 0.04)
+  lid.rotation.x = -0.2
+  laptop.add(lid)
+  add(lid, box(LW, LH, 0.09, 0.04), body, 0, LH / 2, 0)
+  add(lid, box(LW - 0.1, LH - 0.1, 0.02, 0.01), dark, 0, LH / 2, 0.045)
+  const editor = createEditor()
+  const code = new CanvasTexture(editor.canvas)
+  code.colorSpace = SRGBColorSpace
+  code.anisotropy = 8
+  add(lid, new PlaneGeometry(LW - 0.2, LH - 0.2), new MeshBasicMaterial({ map: code, toneMapped: false }), 0, LH / 2, 0.057)
+
+  // Three flat plates behind the lid that the pointer throws around
+  const echoes = ['band', 'pale', 'deep'].map((c, i) => {
+    const m = add(lid, box(LW, LH, 0.02, 0.01), new MeshBasicMaterial({ toneMapped: false }), 0, LH / 2, -0.14 * (i + 1))
+    m.material.color.set(FINISHES[current.name][c])
+    return m
   })
 
-    const colours = [[body, 'body'], [hot, 'field'], [board, 'deep']]
+  const colours = [[body, 'body'], [hot, 'field'], [board, 'deep']]
   const target = new Color()
   colours.forEach(([m, k]) => m.color.set(FINISHES[current.name][k]))
 
-  // Springs. A sharp turn throws the silhouettes that way, they then settle by themselves.
+  // Springs. A sharp turn throws the plates that way, they then settle by themselves.
   const fling = { x: 0, y: 0, vx: 0, vy: 0 }, twirl = { a: 0 }
   const offs = [
     on('turn', () => { if (!calm) { const p = 2.6 + Math.min(4, sig.speed * 2); fling.vx += Math.cos(sig.heading) * p; fling.vy -= Math.sin(sig.heading) * p } }),
@@ -187,7 +169,7 @@ export function mountScene(canvas, stage) {
   size()
   addEventListener('resize', size)
 
-  const s = { x: 0, y: 0, k: 1, ex: 0, ry: 0, rz: -0.5, out: [0, 0, 0, 0, 0], drawnAt: 0 }
+  const s = { x: 0, y: 0, k: 1, ex: 0, rx: 0.3, ry: -0.25, out: [0, 0, 0, 0, 0], drawnAt: 0 }
   let first = true
   const stop = onFrame((t, dt) => {
     const st = stage() // { hidden, mode, explode, active }
@@ -198,15 +180,15 @@ export function mountScene(canvas, stage) {
     const narrow = vw < 820
     const e = ease(st.explode)
 
-    // The origin of the rig is the point where the cutout stands. In the first and last scene that is below the screen.
-    let hx = 0, hy = -viewH * 0.55, hk = Math.min((viewH * 0.86) / PH, (viewW * (vw < 1000 ? 0.36 : 0.44)) / PW)
-    if (narrow) { hy = -viewH * 0.27; hk = Math.min((viewH * 0.6) / PH, (viewW * 0.98) / PW) }
+    // The origin of the rig is the point where the laptop stands
+    let hx = 0, hy = -viewH * (vw < 1000 ? 0.18 : 0.25), hk = Math.min((viewH * 0.47) / (LH + 0.4), (viewW * 0.35) / LW)
+    if (narrow) { hy = -viewH * 0.17; hk = Math.min((viewH * 0.34) / (LH + 0.4), (viewW * 0.8) / LW) }
     if (st.mode === 'end') {
-      hx = narrow ? 0 : viewW * 0.27
-      hy = narrow ? -viewH * 0.09 : -viewH * 0.55
-      hk = narrow ? Math.min((viewH * 0.48) / PH, (viewW * 0.9) / PW) : Math.min((viewH * 0.9) / PH, (viewW * 0.42) / PW)
+      hx = narrow ? 0 : viewW * 0.3
+      hy = viewH * (narrow ? 0.08 : -0.24)
+      hk = narrow ? Math.min((viewH * 0.27) / LH, (viewW * 0.72) / LW) : Math.min((viewH * 0.5) / LH, (viewW * 0.27) / LW)
     }
-    const ex = narrow ? 0 : viewW * 0.22, ey = viewH * (narrow ? 0.17 : 0.055), ek = Math.min((viewH * (narrow ? 0.062 : 0.104)), (viewW * (narrow ? 0.8 : 0.4)) / PW)
+    const ex = narrow ? 0 : viewW * 0.22, ey = viewH * (narrow ? 0.245 : 0.09), ek = Math.min(viewH * (narrow ? 0.068 : 0.11), (viewW * (narrow ? 0.72 : 0.4)) / W)
     s.x += (lerp(hx, ex, e) - s.x) * d(9)
     s.y += (lerp(hy, ey, e) - s.y) * d(9)
     s.k += (lerp(hk, ek, e) - s.k) * d(9)
@@ -221,30 +203,22 @@ export function mountScene(canvas, stage) {
 
     rig.position.set(s.x, s.y, 0)
     rig.scale.setScalar(s.k)
-    s.ry += (nx - s.ry) * d(7)
-    person.rotation.y = s.ry * 0.2
-    person.position.x = -s.ry * 0.05 * (1 - s.ex)
+    s.ry += (lerp(nx * 0.42 - 0.22, -0.5 + nx * 0.16, e) - s.ry) * d(7)
+    s.rx += (lerp(0.24 + ny * 0.16, 0.44 + ny * 0.06, e) - s.rx) * d(7)
+    laptop.rotation.set(s.rx - fling.y * 0.1, s.ry + fling.x * 0.14, 0)
 
     const f = FINISHES[current.name]
-    if (you) {
-      const u = you.material.uniforms
-      const lx = sig.x / vw - 0.5 - s.x / viewW, ly = sig.y / vh - 0.5 + (s.y + PH * 0.55 * s.k) / viewH
-      const l = Math.hypot(lx, ly) || 1
-      u.dir.value.set(lx / l, -ly / l)
-      u.light.value.lerp(target.set(f.field), d(6))
-      const near = 1 - 0.55 * s.ex
-      ;['band', 'pale', 'deep'].forEach((c, i) => {
-        const m = echoes[i], n = i + 1, a = t * 0.011 + i * 2.1
-        m.material.uniforms.light.value.lerp(target.set(f[s.ex > 0.5 && c === 'deep' ? 'field' : c]), d(6))
-        m.position.x = near * n * (-0.045 - s.ry * 0.05 + fling.x * 0.62 + Math.cos(a) * twirl.a * 0.3)
-        m.position.y = Math.max(-0.06, near * n * (0.012 + fling.y * 0.45 + Math.sin(a) * twirl.a * 0.2))
-      })
-    }
+    echoes.forEach((m, i) => {
+      const n = i + 1, a = t * 0.011 + i * 2.1, near = 1 - 0.45 * s.ex, c = ['band', 'pale', 'deep'][i]
+      m.material.color.lerp(target.set(f[s.ex > 0.5 && c === 'deep' ? 'field' : c]), d(6))
+      m.position.x = near * n * (-0.06 - nx * 0.05 + fling.x * 0.55 + Math.cos(a) * twirl.a * 0.3)
+      m.position.y = LH / 2 + Math.max(-0.04, near * n * (0.055 + fling.y * 0.4 + Math.sin(a) * twirl.a * 0.2))
+    })
 
-    // The rack comes into view under the person and tips so that its roof shows. The active server slides out.
+    // The rack rises until the laptop stands on it. The active server slides out.
     rack.visible = s.ex > 0.01
-    rack.rotation.set(lerp(-0.35, 0.44 + ny * 0.06, s.ex), s.rz, 0)
-    s.rz += (-0.5 + nx * 0.16 - s.rz) * d(7)
+    rack.position.y = -7 * (1 - s.ex) ** 1.5
+    rack.rotation.set(s.rx, s.ry, 0)
     units.forEach((g, i) => {
       s.out[i] += ((st.active === i && s.ex > 0.85 ? 1 : 0) - s.out[i]) * d(6)
       g.position.set(0, -0.16 - U / 2 - 0.05 - i * STEP, s.out[i] * 1.4)
@@ -253,9 +227,13 @@ export function mountScene(canvas, stage) {
     caps.update(t, dt, { viewW, viewH, narrow, show: st.mode === 'end' ? 0 : clamp(1 - st.explode * 1.5), up: (scrollY / vh) * viewH, f, ease: d(6) })
 
     colours.forEach(([m, k]) => m.color.lerp(target.set(f[k]), d(6)))
-    if (rack.visible && t - s.drawnAt > 32) { s.drawnAt = t; panel.draw(t, f, s.ex > 0.85 ? st.active : -1); tex.needsUpdate = true }
+    if (t - s.drawnAt > 32) {
+      s.drawnAt = t
+      editor.draw(t, f); code.needsUpdate = true
+      if (rack.visible) { panel.draw(t, f, s.ex > 0.85 ? st.active : -1); tex.needsUpdate = true }
+    }
     renderer.render(scene, cam)
-    if (you) first = false
+    first = false
   })
 
   return () => { stop(); offs.forEach((o) => o()); caps.dispose(); removeEventListener('resize', size); renderer.dispose(); pm.dispose() }

@@ -68,10 +68,6 @@ p { text-wrap: pretty; }
 .act { justify-self: end; display: flex; flex-wrap: wrap; gap: 12px; max-width: 24em; }
 .act p { flex: 1 0 100%; font-weight: 550; }
 
-/* Stands in for the 3D scene until it is ready, and for good when the browser has no WebGL */
-.still { position: absolute; z-index: 1; bottom: 0; left: 50%; height: min(82vh, 45vw); transform: translateX(-46.5%); pointer-events: none; }
-.gl .still { display: none; }
-
 @media (min-width: 821px) {
   .pitch, .act { transition: color .5s; }
   .btn.line { transition: transform .35s var(--out), color .5s, border-color .5s; }
@@ -98,8 +94,8 @@ p { text-wrap: pretty; }
 .moqaf h2 { font-size: clamp(76px, 17.5vw, 310px); line-height: .8; margin-left: -.04em; }
 .gate { background: var(--ink); color: var(--pale); border-radius: 22px; padding: 16px 24px; font-weight: 600; margin-bottom: 10px; }
 .map ul { display: flex; gap: 10px; height: clamp(380px, 34vw, 540px); }
-.map li { flex: 1 1 0; position: relative; border-radius: 22px; background: color-mix(in srgb, var(--field) 24%, var(--pale)); display: flex; flex-direction: column; overflow: hidden; transition: flex-grow .6s var(--out); }
-.map li.mine { background: var(--field); }
+.map li { flex: 1 1 0; position: relative; border-radius: 22px; background: color-mix(in srgb, var(--field) 24%, var(--pale)); display: flex; flex-direction: column; overflow: hidden; transition: flex-grow .6s var(--out), background-color .4s; }
+.map li.on { background: var(--field); }
 .map li.on { flex-grow: 5; }
 .map button { background: none; border: 0; text-align: left; padding: 22px; font: 700 clamp(26px, 2.8vw, 46px)/1 var(--big); font-variation-settings: 'wdth' 80, 'wght' 700; letter-spacing: -.01em; writing-mode: vertical-rl; flex: 1; border-radius: 22px; }
 .map button:focus-visible { outline-offset: -6px; }
@@ -174,6 +170,8 @@ p { text-wrap: pretty; }
 .pair .meta { margin-top: 22px; }
 
 /* Moqaf in detail */
+.who { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px clamp(20px, 3vw, 48px); margin-top: clamp(36px, 4.5vw, 70px); }
+.who h3 { font-size: clamp(26px, 2.3vw, 38px); margin-bottom: .35em; }
 .shots { margin-top: clamp(56px, 8vw, 120px); }
 .shotbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 32px; margin-bottom: 26px; }
 .shotbar h3, .inc h3 { letter-spacing: -.015em; }
@@ -218,9 +216,6 @@ footer a { display: inline-block; padding: 4px 0; }
   .act .btn { padding: 0 18px; }
   .act p { font-size: 15.5px; }
 }
-@media (max-width: 1000px) {
-  .still { height: 38vw; }
-}
 @media (max-width: 1100px) {
   .pair { grid-template-columns: 1fr; }
 }
@@ -232,9 +227,8 @@ footer a { display: inline-block; padding: 4px 0; }
   .nav nav { display: none; position: absolute; top: 66px; left: var(--gut); right: var(--gut); height: auto; flex-direction: column; align-items: stretch; gap: 0; border-radius: 26px; padding: 12px 24px; font-size: 22px; box-shadow: 0 0 0 2px var(--pale); }
   .nav.opened nav { display: flex; }
   .nav nav a { padding: 12px 0; }
-  .still { height: auto; width: 98vw; bottom: 200px; }
   .how { grid-template-columns: minmax(0, 1fr); }
-  .about ol { grid-template-columns: 1fr; }
+  .about ol, .who { grid-template-columns: 1fr; }
   .how pre { font-size: 13px; }
   .hero { grid-template: auto 1fr auto auto / 1fr; gap: 16px; }
   .hero h1 { font-size: min(38vw, 25vh); }

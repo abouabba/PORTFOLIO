@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { on, onFrame, sig, calm } from './signals.js'
 import { FINISHES, NAMES, current } from './finish.js'
 import { LAYERS, LINKS, MORE, PATH, SPECS } from './data.js'
-import photo from './abdessamad.webp'
 import Wake from './Wake.jsx'
 import Name from './Name.jsx'
 import Moqaf from './work/Moqaf.jsx'
@@ -54,7 +53,7 @@ export default function App() {
   return (
     <>
       <div className="ground" aria-hidden="true" />
-      <canvas ref={canvas} className="scene" role="img" aria-label="Abdessamad, in a blue sweatshirt and sunglasses, looking up. While you scroll, the photo stands on a rack of five servers, one for each part of the stack." />
+      <canvas ref={canvas} className="scene" role="img" aria-label="A laptop whose screen shows live code about your pointer. While you scroll, it lands on a rack of five servers, one for each part of the stack." />
       <Wake />
 
       <a className="skip" href="#work">Skip to the work</a>
@@ -63,19 +62,18 @@ export default function App() {
       <main>
         <section className="hero" id="top">
           <Name />
-          <img className="still" src={photo} alt="" />
           <div className="pitch">
             <p>Full-stack developer. I build the interface, the service behind it and the server underneath.</p>
           </div>
           <div className="act">
-            <p>Open to a 4 to 6 month internship, remote.</p>
+            <p>Available now, 4 to 6 months, remote.</p>
             <a className="btn" href="#work">See the work</a>
             <a className="btn line" href={LINKS.cv} download>Download CV</a>
           </div>
         </section>
 
         <section className="stack" id="stack" ref={stack} data-tone="field">
-          <div className="layer open"><h2>The full stack I stand on.</h2></div>
+          <div className="layer open"><h2>The full stack under every screen.</h2></div>
           {LAYERS.map((l) => (
             <div className="layer" key={l.name}>
               <div>
@@ -108,7 +106,7 @@ export default function App() {
               <h2>About</h2>
               <div>
                 <p>I am a software engineering student at 1337, the 42 Network school in Khouribga, Morocco. There are no lectures there: you get a project, you build it, and other students review your code line by line.</p>
-                <p>That is how I went from writing my own printf in C to owning a service in a team of four. I like knowing what happens under the tool I am using.</p>
+                <p>That is how I went from writing my own printf in C to building a full platform in a team of four. I like knowing what happens under the tool I am using.</p>
               </div>
             </div>
             <ol>
@@ -126,7 +124,7 @@ export default function App() {
         <section className="end" id="contact">
           <div>
             <h2>Looking for a <span className="keep">full-stack</span> intern?</h2>
-            <p>I am open to a 4 to 6 month internship, remote. I can start on your frontend, your API or your containers.</p>
+            <p>I am available now for a 4 to 6 month internship, remote. I can start on your frontend, your API or your containers.</p>
             <Clock />
             <Email />
             <p className="links">

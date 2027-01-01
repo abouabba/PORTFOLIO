@@ -2,7 +2,7 @@ import { LAYERS, LINKS, SPECS } from '../data.js'
 
 // A tiny shell for the page: quotes, pipes, > and >>, $VARS and exit codes.
 const fs = {
-  about: 'Abdessamad Bouabbadi\nFull-stack developer, 1337 School (42 Network)\nLooking for a 4 to 6 month internship, remote',
+  about: 'Abdessamad Bouabbadi\nFull-stack developer, 1337 School (42 Network)\nAvailable now for a 4 to 6 month internship, remote',
   specs: SPECS.map(([k, v]) => `${k}: ${v}`).join('\n'),
   stack: LAYERS.map((l) => `${l.name}: ${l.tools}`).join('\n'),
   contact: `${LINKS.email}\n${LINKS.github}\n${LINKS.linkedin}`,
