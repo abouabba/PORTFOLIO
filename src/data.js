@@ -40,10 +40,10 @@ export const USERS = [
 export const SPECS = [
   ['Languages', 'C, C++, Java, JavaScript, SQL, Bash, HTML, CSS'],
   ['Frontend', 'React, Tailwind CSS, responsive interfaces'],
-  ['Backend', 'Spring Boot, Node.js, REST APIs, WebSockets, layered architecture, microservices'],
+  ['Backend', 'Spring Boot, REST APIs, WebSockets, layered architecture, microservices'],
   ['Systems', 'HTTP/1.1, sockets, CGI, I/O multiplexing, processes, threads'],
   ['Data', 'PostgreSQL, MariaDB'],
-  ['Tools', 'Linux, Docker, Docker Compose, NGINX, Git, GitLab CI'],
+  ['Tools', 'Linux, Docker, Docker Compose, NGINX, Git'],
   ['School', '1337 School, 42 Network, Khouribga. Joined November 2024, common core completed.'],
   ['Certificate', 'CodinGame, C programming, 2024'],
   ['Speaks', 'Arabic (native), English (B1), French (basic)'],
