@@ -2,8 +2,8 @@ import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, 
 import { calm, on, sig } from './signals.js'
 
 // Position in the first screen (fractions of the view), size, colour of the finish, resting tilt
-const WIDE = [[-0.4, 0.0, 1, 'body', 0.3], [-0.285, 0.085, 0.72, 'band', -0.35], [-0.31, -0.15, 0.62, 'deep', 0.2], [0.39, 0.02, 1.05, 'band', -0.25], [0.27, 0.075, 0.66, 'body', 0.4], [0.3, -0.11, 0.74, 'deep', -0.15]]
-const TALL = [[-0.34, 0.205, 0.8, 'body', 0.3], [-0.2, 0.13, 0.62, 'band', -0.3], [-0.4, 0.085, 0.55, 'deep', 0.2], [0.36, 0.2, 0.85, 'band', -0.25], [0.2, 0.225, 0.55, 'deep', 0.35], [0.4, 0.09, 0.6, 'body', -0.2]]
+const WIDE = [[-0.4, 0.0, 1, 'body', 0.3], [-0.285, 0.085, 0.72, 'live', -0.35], [-0.31, -0.15, 0.62, 'shade', 0.2], [0.39, 0.02, 1.05, 'live', -0.25], [0.27, 0.075, 0.66, 'body', 0.4], [0.3, -0.11, 0.74, 'shade', -0.15]]
+const TALL = [[-0.34, 0.205, 0.8, 'body', 0.3], [-0.2, 0.13, 0.62, 'live', -0.3], [-0.4, 0.085, 0.55, 'shade', 0.2], [0.36, 0.2, 0.85, 'live', -0.25], [0.2, 0.225, 0.55, 'shade', 0.35], [0.4, 0.09, 0.6, 'body', -0.2]]
 const LEGENDS = ['{ }', '</>', '$_', 'git', '&&', 'esc']
 
 function capGeometry() {
@@ -76,9 +76,10 @@ export function createKeycaps() {
       k.g.position.set(hx + k.x, hy + k.y + bob, 0.6 - k.press * 0.5)
       k.g.rotation.set(-0.42 + k.vy * 0.05, tilt * 0.9 + k.vx * 0.06, tilt * 0.6 - k.x * 0.12 + k.turned)
       k.g.scale.setScalar(unit * size * show * (1 - Math.min(0.3, k.press * 0.2)))
-      const paintTo = f[colour]
-      if (k.set) k.mat.color.lerp(tint.set(paintTo), ease); else { k.mat.color.set(paintTo); k.set = true }
-      paint(k, colour === 'body' ? f.ink : f.pale)
+      tint.set(f[colour])
+      if (colour !== 'body') tint.multiplyScalar(0.6) // the lights wash saturated caps out
+      k.mat.color.lerp(tint, k.set ? ease : 1); k.set = true
+      paint(k, colour === 'shade' ? f.pale : f.ink)
     }
   }
   return { group, update, dispose: () => offs.forEach((o) => o()) }

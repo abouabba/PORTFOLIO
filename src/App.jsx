@@ -21,7 +21,7 @@ export default function App() {
   useEffect(() => {
     current.name = finish
     document.documentElement.dataset.finish = finish
-    document.querySelector('meta[name=theme-color]').content = FINISHES[finish].field
+    document.querySelector('meta[name=theme-color]').content = FINISHES[finish].deep
   }, [finish])
 
   useEffect(() => on('shake', () => setFinish((f) => NAMES[(NAMES.indexOf(f) + 1) % NAMES.length])), [])
@@ -39,7 +39,8 @@ export default function App() {
         if (d < best) { best = d; active = i }
       })
       const explode = atEnd ? 0 : clamp((vh * 0.75 - st.top) / (vh * 0.9))
-      document.documentElement.dataset.ground = !atEnd && st.top < vh * 0.55 ? 'deep' : 'field'
+      // Only the contact section stands on the full colour. It changes while the work covers it.
+      document.documentElement.dataset.ground = wk.top <= 0 ? 'field' : 'deep'
       return { hidden: wk.top <= 0 && wk.bottom >= vh, mode: atEnd ? 'end' : 'story', explode, active }
     }
     let stop = () => {}, dead = false
@@ -60,13 +61,13 @@ export default function App() {
       <Nav><Finishes value={finish} set={setFinish} /></Nav>
 
       <main>
-        <section className="hero" id="top">
+        <section className="hero" id="top" data-tone="field">
           <Name />
           <div className="pitch">
             <p>Full-stack developer. I build the interface, the service behind it and the server underneath.</p>
           </div>
           <div className="act">
-            <p>Available now, 4 to 6 months, remote.</p>
+            <p className="now">Available now, 4 to 6 months, remote.</p>
             <a className="btn" href="#work">See the work</a>
             <a className="btn line" href={LINKS.cv} download>Download CV</a>
           </div>
@@ -101,7 +102,7 @@ export default function App() {
               ))}
             </ul>
           </section>
-          <section className="about" id="about">
+          <section className="about" id="about" data-tone="field">
             <div className="head">
               <h2>About</h2>
               <div>

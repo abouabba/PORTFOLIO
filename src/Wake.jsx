@@ -29,7 +29,7 @@ export default function Wake() {
       for (const b of bursts) {
         const q = Math.max(0, (t - b.t) / 620), o = 1 - (1 - q) ** 3
         const f = FINISHES[current.name]
-        c.strokeStyle = document.documentElement.dataset.ground === 'deep' && b.tone === 'field' ? f.field : f[b.tone]
+        c.strokeStyle = f[b.tone]
         for (let i = -3; i <= 3; i++) {
           const a = b.a + i * 0.3, far = (1 - Math.abs(i) * 0.13) * b.p
           const r1 = 18 + o * 120 * far, r0 = 18 + Math.max(0, o * 1.5 - 0.5) * 120 * far

@@ -140,7 +140,8 @@ export function mountScene(canvas, stage) {
   add(lid, new PlaneGeometry(LW - 0.2, LH - 0.2), new MeshBasicMaterial({ map: code, toneMapped: false }), 0, LH / 2, 0.057)
 
   // Three flat plates behind the lid that the pointer throws around
-  const echoes = ['band', 'pale', 'deep'].map((c, i) => {
+  const plates = ['pale', 'field', 'shade']
+  const echoes = plates.map((c, i) => {
     const m = add(lid, box(LW, LH, 0.02, 0.01), new MeshBasicMaterial({ toneMapped: false }), 0, LH / 2, -0.14 * (i + 1))
     m.material.color.set(FINISHES[current.name][c])
     return m
@@ -209,8 +210,8 @@ export function mountScene(canvas, stage) {
 
     const f = FINISHES[current.name]
     echoes.forEach((m, i) => {
-      const n = i + 1, a = t * 0.011 + i * 2.1, near = 1 - 0.45 * s.ex, c = ['band', 'pale', 'deep'][i]
-      m.material.color.lerp(target.set(f[s.ex > 0.5 && c === 'deep' ? 'field' : c]), d(6))
+      const n = i + 1, a = t * 0.011 + i * 2.1, near = 1 - 0.45 * s.ex, c = plates[i]
+      m.material.color.lerp(target.set(f[st.mode === 'end' && c === 'field' ? 'deep' : c]), d(6))
       m.position.x = near * n * (-0.06 - nx * 0.05 + fling.x * 0.55 + Math.cos(a) * twirl.a * 0.3)
       m.position.y = LH / 2 + Math.max(-0.04, near * n * (0.055 + fling.y * 0.4 + Math.sin(a) * twirl.a * 0.2))
     })

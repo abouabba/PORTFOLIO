@@ -21,7 +21,7 @@ export default function Webserv() {
   const send = (k) => { setReq(k); setAt(calm ? 4 : 0) }
   const steps = [['epoll_wait', 'A socket is ready'], ['Parse', req + ' HTTP/1.1'], ['Route', r.route], [r.mine ? 'CGI' : 'Handle', r.work], [r.res, r.body]]
   return (
-    <section className="web">
+    <section className="web" data-tone="field">
       <h2>Webserv</h2>
       <p>An HTTP/1.1 server in C++98, built by three. I worked on the config file, the routing and the CGI. <a href={LINKS.webserv}>Read the code</a></p>
       <Meta items={[['Team', '3 people'], ['Year', '2026'], ['Built with', 'C++98, sockets, epoll']]} />
