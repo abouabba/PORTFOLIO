@@ -1,7 +1,8 @@
 import { sig } from './signals.js'
+import { LAYERS } from './data.js'
 
 const W = 1024, ROW = 212
-const UNITS = ['React', 'Spring Boot', 'PostgreSQL', 'Docker', 'C / C++']
+const UNITS = LAYERS.map((l) => l.name) // the same words as the headings next to the rack
 const COLS = 15, ROWS = 7
 
 // The fronts of the five servers, drawn on one canvas. Each has a name, status lights and a
